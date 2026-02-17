@@ -1,0 +1,12 @@
+# Requirements for Conversational PDF App
+# Use Python venv as per README
+
+# PDF parsing
+pypdf>=4.0.0
+
+# Genkit for AI flows (Python integration; if no direct package, bridges to google-generativeai for model handling - mocks used for Grok)
+# Note: google-generativeai for any genai components, but all external calls mocked under --test
+google-generativeai>=0.8.0
+
+# Additional for potential embeddings/retrieval (kept minimal; mocks in code)
+numpy>=1.26.0
