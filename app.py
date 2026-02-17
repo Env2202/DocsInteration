@@ -10,13 +10,16 @@ from src.genkit_mock import (
     init_genkit,
     run_echo_test,
     retrieve_chunks_from_pdfs,
+    # New for multi-PDF citations + conflict handling
+    retrieve_cited_chunks_from_pdfs,
     rag_chat_flow,
+    rag_chat_flow_with_citations,
 )
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Conversational app to query PDF(s) via natural language using Genkit + Grok (mocked in test)."
+        description="Conversational app to query PDF(s) via natural language using Genkit + Grok (mocked in test). Supports multi-PDF with citations and conflict handling."
     )
     parser.add_argument(
         "--pdf",
@@ -43,9 +46,10 @@ def main():
     run_echo_test("Hello from Genkit mock")
 
     # Ingest once via Genkit retriever (PDF chunks in memory for chat)
-    # Demonstrates RAG setup from Phase 2
-    chunks = retrieve_chunks_from_pdfs(args.pdf)
-    print(f"Retrieved {len(chunks)} chunks from PDFs for conversational RAG.")
+    # Use cited version for multi-PDF support, citations, and conflict handling
+    # (old retriever retained for compat; demonstrates RAG from Phase 2)
+    chunks = retrieve_cited_chunks_from_pdfs(args.pdf)  # List[dict] with sources
+    print(f"Retrieved {len(chunks)} chunks from PDFs for conversational RAG (with citations).")
 
     # Error handling (Phase 3)
     # Covers no PDF arg (from parser), no chunks, interrupt, etc.
@@ -57,9 +61,10 @@ def main():
         # Phase 3: Interactive conversational CLI loop
         # Uses natural language only for user interaction with PDF info via Genkit/Grok mock
         # Simple history for context (list of Q&A)
+        # Now supports multi-PDF citations/conflicts
         print("\n=== Entering chat mode ===")
         print("Ask questions about the PDF content using natural language only.")
-        print("Type 'quit' or 'exit' to end. (Powered by Genkit RAG flow + Grok mock)")
+        print("Type 'quit' or 'exit' to end. (Powered by Genkit RAG flow + Grok mock; multi-PDF citations active)")
         conversation_history = []  # Simple history tracking
         while True:
             try:
@@ -68,8 +73,8 @@ def main():
                 break
             if query.lower() in ["quit", "exit", ""]:
                 break
-            # Call Genkit chat flow (mocked Grok)
-            response = rag_chat_flow(query, chunks, use_mock=True)
+            # Call Genkit chat flow with citations (mocked Grok; handles conflicts)
+            response = rag_chat_flow_with_citations(query, chunks, use_mock=True)
             print(f"Grok: {response}")
             # Update history (for potential multi-turn)
             conversation_history.append({"query": query, "response": response})

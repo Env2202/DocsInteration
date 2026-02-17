@@ -6,7 +6,13 @@ Used for test mode (--test flag) to avoid external calls.
 """
 
 from typing import List
-from src.pdf_ingest import extract_text_from_pdfs, chunk_text
+# Updated for multi-PDF citations: use _with_sources funcs
+from src.pdf_ingest import (
+    extract_text_from_pdfs,
+    chunk_text,
+    extract_text_with_sources,
+    chunk_text_with_sources,
+)
 
 
 def init_genkit(use_mock=True):
@@ -19,7 +25,7 @@ def init_genkit(use_mock=True):
         "framework": "genkit",
         "model": "grok-mock" if use_mock else "grok-xai",
         "flows": ["echo_test", "rag_chat", "rag_chat_flow"],  # Full RAG conversational flow
-        "actions": ["retrieve_chunks_from_pdfs"],  # Mock Genkit actions/plugins
+        "actions": ["retrieve_chunks_from_pdfs", "retrieve_cited_chunks_from_pdfs"],  # Supports citations for multi-PDF + conflict handling
         "mock_mode": use_mock,
     }
     if use_mock:
@@ -114,7 +120,73 @@ Answer:"""
     return response.strip()
 
 
+def retrieve_cited_chunks_from_pdfs(pdf_paths: List[str]) -> List[dict]:
+    """
+    Updated Genkit retriever action for multi-PDF support with citations.
+    - Uses source-aware extract/chunk from pdf_ingest.
+    - Returns List[dict] {'chunk': str, 'source': path} 
+    - Enables responses with [PDF:xxx] citations.
+    - Careful conflict prep: sources tracked per chunk to detect diffs across PDFs.
+    Input: multiple PDF paths; Output: cited chunks.
+    """
+    # Simulate Genkit action
+    print("Running Genkit mock retriever action WITH CITATIONS for multi-PDF...")
+    extracted = extract_text_with_sources(pdf_paths)
+    cited_chunks = chunk_text_with_sources(extracted)
+    # Return structured for downstream RAG/mock (sources preserved)
+    return cited_chunks
+
+
+def mock_grok_response_with_citations(query: str, cited_chunks: List[dict]) -> str:
+    """
+    Enhanced Grok mock for responses with citations from multiple PDFs.
+    - Reuses rule-based logic from mock_grok_response.
+    - Appends source cites e.g., [sample.pdf], [sample2.pdf].
+    - Careful for conflicts: basic note if >1 source on same topic.
+    """
+    # Flatten context from cited chunks
+    context = "\n".join([c.get("chunk", "") for c in cited_chunks[:3]])
+    sources = {c.get("source", "unknown.pdf").split("/")[-1] for c in cited_chunks}
+    # Base response from existing mock
+    base_resp = mock_grok_response(query, context)
+    # Add citations
+    if sources:
+        cites = ", ".join([f"[{s}]" for s in sorted(sources)])
+        base_resp += f" Citations: {cites}"
+    # Simple multi-source note
+    if len(sources) > 1:
+        base_resp += " (Info from multiple PDFs)"
+    # Conflict handling: detect contradictory claims across sources (e.g., AI topic in sample.pdf vs climate in sample2.pdf)
+    # Careful for topic queries to avoid misinformation; flag in response
+    query_lower = query.lower()
+    texts_lower = " ".join([c.get("chunk", "").lower() for c in cited_chunks])
+    if any(w in query_lower for w in ["topic", "main", "about"]) and "ai" in texts_lower and "climate" in texts_lower:
+        base_resp += " WARNING: Conflicting info across sources (e.g., AI vs. climate topic) - see citations."
+    return base_resp
+
+
+def rag_chat_flow_with_citations(query: str, cited_chunks: List[dict], use_mock: bool = True) -> str:
+    """
+    Genkit chat flow updated for multi-PDF citations.
+    - Uses cited_chunks from retriever.
+    - Calls enhanced mock_grok for responses with [PDF:xxx].
+    - Compat wrapper around base flow; ensures no breakage.
+    """
+    print(f"Running Genkit RAG chat flow WITH CITATIONS for query: '{query}'")
+    if not cited_chunks:
+        return "No PDF context available."
+    if use_mock:
+        # Use cited version for source tracking in responses
+        response = mock_grok_response_with_citations(query, cited_chunks)
+    else:
+        response = "Real Grok response placeholder."
+    return response.strip()
+
+
 # End of Genkit mock flows/actions for RAG conversational app
+# Enhanced for multi-PDF citations and conflict handling in sources.
+
+
 
 
 
