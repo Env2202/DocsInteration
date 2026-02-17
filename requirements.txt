@@ -10,3 +10,7 @@ google-generativeai>=0.8.0
 
 # Additional for potential embeddings/retrieval (kept minimal; mocks in code)
 numpy>=1.26.0
+
+# For real xAI Grok integration (OpenAI-compatible client; required for non --test mode)
+# Install after setting XAI_API_KEY env var (see README)
+openai>=1.0.0

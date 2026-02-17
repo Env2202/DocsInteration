@@ -57,31 +57,34 @@ def main():
         print("Error: No content could be ingested from the provided PDF(s). Please check the file(s).")
         sys.exit(1)
 
+    # Interactive conversational CLI loop (Phase 3+)
+    # Always enters for natural language interaction with PDF info via Genkit/Grok
+    # - If --test: mocks (rule-based + citations/conflicts)
+    # - Else: real xAI Grok API call (RAG prompt; requires XAI_API_KEY - see README)
+    # Simple history for context (list of Q&A); supports multi-PDF citations/conflicts
+    # Error if no key for real (manual)
+    print("\n=== Entering chat mode ===")
+    print("Ask questions about the PDF content using natural language only.")
+    print("Type 'quit' or 'exit' to end.")
     if args.test:
-        # Phase 3: Interactive conversational CLI loop
-        # Uses natural language only for user interaction with PDF info via Genkit/Grok mock
-        # Simple history for context (list of Q&A)
-        # Now supports multi-PDF citations/conflicts
-        print("\n=== Entering chat mode ===")
-        print("Ask questions about the PDF content using natural language only.")
-        print("Type 'quit' or 'exit' to end. (Powered by Genkit RAG flow + Grok mock; multi-PDF citations active)")
-        conversation_history = []  # Simple history tracking
-        while True:
-            try:
-                query = input("\nYou: ").strip()
-            except (EOFError, KeyboardInterrupt):
-                break
-            if query.lower() in ["quit", "exit", ""]:
-                break
-            # Call Genkit chat flow with citations (mocked Grok; handles conflicts)
-            response = rag_chat_flow_with_citations(query, chunks, use_mock=True)
-            print(f"Grok: {response}")
-            # Update history (for potential multi-turn)
-            conversation_history.append({"query": query, "response": response})
-        print("\nChat ended. Thanks for using the app!")
+        print("(Powered by Genkit RAG flow + Grok mock; multi-PDF citations active)")
     else:
-        # Non-test: basic mode only (extendable)
-        print("Running in prod mode - chat loop skipped (add API key for full).")
+        print("(Powered by Genkit RAG flow + real xAI Grok; multi-PDF citations active)")
+    conversation_history = []  # Simple history tracking
+    while True:
+        try:
+            query = input("\nYou: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if query.lower() in ["quit", "exit", ""]:
+            break
+        # Call Genkit chat flow with citations
+        # use_mock=args.test: mocks if flag , else real Grok API (errors if no key)
+        response = rag_chat_flow_with_citations(query, chunks, use_mock=args.test)
+        print(f"Grok: {response}")
+        # Update history (for potential multi-turn)
+        conversation_history.append({"query": query, "response": response})
+    print("\nChat ended. Thanks for using the app!")
 
 
 if __name__ == "__main__":

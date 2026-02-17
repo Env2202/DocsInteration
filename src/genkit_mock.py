@@ -6,6 +6,8 @@ Used for test mode (--test flag) to avoid external calls.
 """
 
 from typing import List
+import os
+
 # Updated for multi-PDF citations: use _with_sources funcs
 from src.pdf_ingest import (
     extract_text_from_pdfs,
@@ -13,6 +15,14 @@ from src.pdf_ingest import (
     extract_text_with_sources,
     chunk_text_with_sources,
 )
+
+# For real xAI Grok integration (OpenAI-compatible; used when not --test)
+# Requires: pip install openai , export XAI_API_KEY=your_key_from_x.ai
+# See README for setup; manual tests only to avoid key exposure
+try:
+    from openai import OpenAI
+except ImportError:
+    OpenAI = None  # Graceful if not installed
 
 
 def init_genkit(use_mock=True):
@@ -169,17 +179,58 @@ def rag_chat_flow_with_citations(query: str, cited_chunks: List[dict], use_mock:
     """
     Genkit chat flow updated for multi-PDF citations.
     - Uses cited_chunks from retriever.
-    - Calls enhanced mock_grok for responses with [PDF:xxx].
-    - Compat wrapper around base flow; ensures no breakage.
+    - If use_mock=False (no --test): calls real xAI Grok API via OpenAI client (RAG prompt).
+    - Requires XAI_API_KEY env var; errors gracefully if missing.
+    - Real call: system prompt with PDF context + user query , model="grok-beta".
+    - Compat for mock; full citations/conflict preserved.
+    To integrate/test real: see README for xAI setup (manual only).
     """
     print(f"Running Genkit RAG chat flow WITH CITATIONS for query: '{query}'")
     if not cited_chunks:
         return "No PDF context available."
+
+    # Flatten context from cited chunks for RAG prompt
+    context = "\n".join([c.get("chunk", "") for c in cited_chunks[:3]])
+
     if use_mock:
-        # Use cited version for source tracking in responses
+        # Use cited version for source tracking in responses (test mode)
         response = mock_grok_response_with_citations(query, cited_chunks)
     else:
-        response = "Real Grok response placeholder."
+        # Real Grok integration via xAI API (OpenAI compat)
+        # Setup: export XAI_API_KEY=your_key ; model grok-beta
+        # Genkit-like: prompt engineering for RAG
+        if OpenAI is None:
+            return "Error: openai package not installed for real Grok. Run pip install openai."
+        api_key = os.getenv("XAI_API_KEY")
+        if not api_key:
+            return "Error: XAI_API_KEY env var not set. See README for xAI Grok integration."
+        try:
+            client = OpenAI(
+                api_key=api_key,
+                base_url="https://api.x.ai/v1",
+            )
+            # RAG prompt: system context from PDF(s) + query
+            messages = [
+                {
+                    "role": "system",
+                    "content": f"You are Grok by xAI. Answer based ONLY on this PDF context (cite sources): {context}",
+                },
+                {"role": "user", "content": query},
+            ]
+            completion = client.chat.completions.create(
+                model="grok-beta",
+                messages=messages,
+                max_tokens=500,
+                temperature=0.7,
+            )
+            response = completion.choices[0].message.content.strip()
+            # Append citations for multi-PDF even in real mode
+            sources = {c.get("source", "").split("/")[-1] for c in cited_chunks}
+            if sources:
+                cites = ", ".join([f"[{s}]" for s in sorted(sources)])
+                response += f" Citations: {cites}"
+        except Exception as e:
+            response = f"Error calling real Grok API: {str(e)}. Check key/credits."
     return response.strip()
 
 

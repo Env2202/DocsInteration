@@ -9,12 +9,18 @@ Technology stack: Python with Google Genkit.
 Genkit will connect to Grok (xAI's model), but the connection should be mocked when using the `-test` flag for development/testing purposes.
 The app will support RAG (Retrieval-Augmented Generation) pattern to query PDF content conversationally via CLI.
 
+To integrate real xAI Grok (without --test):
+- Get API key from console.x.ai.
+- `export XAI_API_KEY=your_key` (manual, secure).
+- Run `python app.py --pdf data/sample.pdf` (uses OpenAI compat client at api.x.ai/v1 , model=grok-beta , RAG prompt).
+- See README.md for full steps; manual integ tests only (no auto/CI run).
+
 Based on research:
 - Google Genkit (though primarily JS/TS native, Python bindings/integration via `genkit-py` or equivalent google-genkit packages assumed available in this env; alternatively bridge with google-generativeai for model, but adhere to Genkit flows/plugins).
 - For PDF: use `pypdf` for parsing.
 - RAG components: text extraction, chunking, simple embedding (mock or via Genkit), retrieval, Genkit flows for chat.
-- Mock Grok: custom plugin or flag to use mock responses instead of real API call to Grok.
-- No internet assumed, so use local mocks.
+- Grok: mocked custom; real via openai lib (base_url https://api.x.ai/v1 , XAI_API_KEY env).
+- No internet assumed for mocks; real requires key.
 - Project will be CLI-based for simplicity: e.g., `python app.py --pdf file.pdf --test` for conversational loop.
 
 ## Implementation Phases
