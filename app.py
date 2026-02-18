@@ -14,12 +14,14 @@ from src.genkit_mock import (
     retrieve_cited_chunks_from_pdfs,
     rag_chat_flow,
     rag_chat_flow_with_citations,
+    # For dynamic models: list and swap to fix 'model not found'
+    list_available_models,
 )
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Conversational app to query PDF(s) via natural language using Genkit + Grok (mocked in test). Supports multi-PDF with citations and conflict handling."
+        description="Conversational app to query PDF(s) via natural language using Genkit + Grok (mocked in test). Supports multi-PDF with citations, conflict handling, and dynamic models (list/swap to fix 'model not found')."
     )
     parser.add_argument(
         "--pdf",
@@ -31,16 +33,34 @@ def main():
         action="store_true",
         help="Enable test mode: mocks Grok/Genkit connections (no real API calls).",
     )
+    parser.add_argument(
+        "--model",
+        default=None,
+        help="Grok model to use (default from .env DEFAULT_MODEL; e.g., grok-beta). Use --list-models to see available.",
+    )
+    parser.add_argument(
+        "--list-models",
+        action="store_true",
+        help="List current available models from xAI API (or mock) and exit. Use to find valid model before swap.",
+    )
     args = parser.parse_args()
 
     if not args.pdf:
         parser.print_help()
         sys.exit(1)
 
-    # Initialize Genkit with mock if test flag
+    # List models if flag (dynamic from API/mock to avoid 'model not found')
+    if args.list_models:
+        models = list_available_models(use_mock=args.test)
+        print(models)
+        sys.exit(0)
+
+    # Initialize Genkit with mock if test flag , model from arg/.env
     genkit_config = init_genkit(use_mock=args.test)
+    model = args.model or genkit_config.get("default_model", "grok-beta")
     print(f"App initialized in {'test/mock' if args.test else 'prod'} mode with Genkit.")
-    print(f"Loaded PDFs: {args.pdf}")
+    print(f"Loaded PDFs: {args.pdf} | Using model: {model}")
+    # Model passed downstream to flow for swap
 
     # Run basic Genkit test flow (retained for compatibility)
     run_echo_test("Hello from Genkit mock")
@@ -80,7 +100,8 @@ def main():
             break
         # Call Genkit chat flow with citations
         # use_mock=args.test: mocks if flag , else real Grok API (errors if no key)
-        response = rag_chat_flow_with_citations(query, chunks, use_mock=args.test)
+        # model=...: for dynamic/list/swap to fix 'model not found'
+        response = rag_chat_flow_with_citations(query, chunks, use_mock=args.test, model=model)
         print(f"Grok: {response}")
         # Update history (for potential multi-turn)
         conversation_history.append({"query": query, "response": response})

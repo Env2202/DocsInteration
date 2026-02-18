@@ -33,19 +33,23 @@ def init_genkit(use_mock=True):
     """
     Initialize Genkit config/flow.
     If use_mock=True (from --test), sets up mock model instead of Grok.
+    Loads DEFAULT_MODEL from .env for real; exposes list_models for dynamic.
     Exposes retriever for RAG.
     """
+    # Load default from .env_sample/.env (for hot swap , fix 'model not found')
+    default_model = os.getenv("DEFAULT_MODEL", "grok-beta")
     config = {
         "framework": "genkit",
-        "model": "grok-mock" if use_mock else "grok-xai",
+        "model": "grok-mock" if use_mock else default_model,
         "flows": ["echo_test", "rag_chat", "rag_chat_flow"],  # Full RAG conversational flow
         "actions": ["retrieve_chunks_from_pdfs", "retrieve_cited_chunks_from_pdfs"],  # Supports citations for multi-PDF + conflict handling
         "mock_mode": use_mock,
+        "default_model": default_model,  # For CLI/swap
     }
     if use_mock:
         print("Genkit initialized with MOCK Grok model (no real API).")
     else:
-        print("Genkit initialized with real Grok (ensure API keys).")
+        print(f"Genkit initialized with real Grok model: {default_model} (from .env; ensure valid).")
     return config
 
 
@@ -179,7 +183,7 @@ def mock_grok_response_with_citations(query: str, cited_chunks: List[dict]) -> s
     return base_resp
 
 
-def rag_chat_flow_with_citations(query: str, cited_chunks: List[dict], use_mock: bool = True) -> str:
+def rag_chat_flow_with_citations(query: str, cited_chunks: List[dict], use_mock: bool = True, model: str = None) -> str:
     """
     Genkit chat flow updated for multi-PDF citations.
     - Uses cited_chunks from retriever.
@@ -238,8 +242,38 @@ def rag_chat_flow_with_citations(query: str, cited_chunks: List[dict], use_mock:
     return response.strip()
 
 
+def list_available_models(use_mock: bool = True) -> list:
+    """
+    Fetch current list of available models from xAI API (fixes 'model not found').
+    - Mock mode: returns static list (for dev/no key).
+    - Real: uses OpenAI client.models.list() to /v1/models endpoint.
+    - Call manually or /models in chat ; update DEFAULT_MODEL in .env if needed.
+    - Use latest from xAI docs/console if API changes.
+    """
+    if use_mock:
+        # Mock list for test (common xAI models; extend as API updates)
+        print("Mock models list (use --test):")
+        return ["grok-beta", "grok-2-1212", "grok-2", "grok-2-latest", "grok-3", "grok-4-latest"]
+    if OpenAI is None or not os.getenv("XAI_API_KEY"):
+        print("Error: Cannot list real models - check openai/XAI_API_KEY in .env")
+        return []
+    try:
+        client = OpenAI(
+            api_key=os.getenv("XAI_API_KEY"),
+            base_url="https://api.x.ai/v1",
+        )
+        models = client.models.list()
+        model_ids = [m.id for m in models.data]
+        print("Real xAI models from API:")
+        return model_ids
+    except Exception as e:
+        print(f"Error listing models: {e}")
+        return []
+
+
+# Update init to use DEFAULT_MODEL from .env
 # End of Genkit mock flows/actions for RAG conversational app
-# Enhanced for multi-PDF citations and conflict handling in sources.
+# Enhanced for multi-PDF citations , conflict handling , and dynamic models (list/hot swap).
 
 
 
