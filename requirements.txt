@@ -14,3 +14,6 @@ numpy>=1.26.0
 # For real xAI Grok integration (OpenAI-compatible client; required for non --test mode)
 # Install after setting XAI_API_KEY env var (see README)
 openai>=1.0.0
+
+# For loading .env file (XAI_API_KEY secure handling)
+python-dotenv>=1.0.0

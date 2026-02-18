@@ -39,20 +39,20 @@ For production (non-mock, requires Grok/xAI API keys): omit `--test` and set env
 
 ## xAI Grok Integration (for Real API Testing)
 
-To test without `--test` flag (uses real Grok via Genkit flows/RAG):
+To test without `--test` flag (uses real Grok via Genkit flows/RAG , key from .env):
 
 1. Sign up for xAI API access at [console.x.ai](https://console.x.ai) (free tier available; get API key).
-2. Set env var (manual, never commit key):
+2. Copy sample and set key (manual , secure; .env ignored by git):
    ```
-   export XAI_API_KEY=your_xai_api_key_here  # Linux/macOS
-   # or on Windows: set XAI_API_KEY=your_xai_api_key_here
+   cp .env_sample .env
+   # Edit .env and replace mock value with real key: XAI_API_KEY=your_xai_api_key_here
    ```
-3. Re-install/update deps if needed: `make install` (includes openai package).
+3. Re-install/update deps if needed: `make install` (includes openai + dotenv packages).
 4. Run without flag: `make run-chat PDF=data/sample.pdf` or `python app.py --pdf data/sample.pdf` (no --test).
-   - Uses real call: model="grok-beta" , OpenAI compat at api.x.ai/v1 , PDF context in prompt.
+   - Code auto-loads .env via python-dotenv ; uses real call (model="grok-beta" , OpenAI compat at api.x.ai/v1 , PDF RAG prompt).
    - Responses include citations; errors if key missing (see logs).
 
-**Note:** Real calls consume API credits/rate limits. Always prefer --test for dev. See src/genkit_mock.py for impl.
+**Note:** Real calls consume API credits/rate limits. Always prefer --test for dev. See src/genkit_mock.py for impl (.env load at startup).
 
 ## Development
 

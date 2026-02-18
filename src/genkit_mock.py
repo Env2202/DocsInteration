@@ -7,6 +7,10 @@ Used for test mode (--test flag) to avoid external calls.
 
 from typing import List
 import os
+# Load .env for secure XAI_API_KEY (created from .env_sample)
+# python-dotenv ensures key from .env without export; .env ignored in git
+from dotenv import load_dotenv
+load_dotenv()  # Loads XAI_API_KEY if .env present (overrides env if set)
 
 # Updated for multi-PDF citations: use _with_sources funcs
 from src.pdf_ingest import (
@@ -17,7 +21,7 @@ from src.pdf_ingest import (
 )
 
 # For real xAI Grok integration (OpenAI-compatible; used when not --test)
-# Requires: pip install openai , export XAI_API_KEY=your_key_from_x.ai
+# Key from .env file (copy .env_sample to .env , add real value)
 # See README for setup; manual tests only to avoid key exposure
 try:
     from openai import OpenAI
@@ -218,7 +222,7 @@ def rag_chat_flow_with_citations(query: str, cited_chunks: List[dict], use_mock:
                 {"role": "user", "content": query},
             ]
             completion = client.chat.completions.create(
-                model="grok-beta",
+                model="grok-4-latest", #"grok-beta",
                 messages=messages,
                 max_tokens=500,
                 temperature=0.7,
